@@ -29,7 +29,7 @@ $$\theta_{t+1} = \theta_t + \omega \Delta t$$
 Install missing ROS 2 dependencies if needed:
 ```bash
 sudo apt update
-sudo apt install ros-\$ROS_DISTRO-nav-msgs ros-\(ROS_DISTRO-geometry-msgs ros-\)ROS_DISTRO-tf2
+sudo apt install ros-$ROS_DISTRO-nav-msgs ros-\(ROS_DISTRO-geometry-msgs ros-\)ROS_DISTRO-tf2
 ```
 
 ---
@@ -40,7 +40,7 @@ Clone this repository into your ROS 2 workspace `src/` directory and build with 
 
 ```bash
 cd ~/ros2_ws/src
-git clone git@github.com:abhijitptech/ros2_wheel_odometry.git
+git clone https://github.com:abhijitptech/ros2_wheel_odometry.git
 cd ~/ros2_ws
 colcon build --packages-select pmsm_diff_drive
 source install/setup.bash
