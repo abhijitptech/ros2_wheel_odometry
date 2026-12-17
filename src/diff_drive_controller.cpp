@@ -21,6 +21,8 @@
 #include "geometry_msgs/msg/twist.hpp"
 #include "nav_msgs/msg/odometry.hpp"
 #include "tf2/LinearMath/Quaternion.h"
+#include "geometry_msgs/msg/transform_stamped.hpp"
+#include "tf2_ros/transform_broadcaster.h"
 
 using namespace std::chrono_literals;
 
@@ -31,6 +33,8 @@ public:
   : Node("pmsm_diff_drive_node")
   {
     last_time_ = this->now();
+    tf_broadcaster_ = std::make_unique<tf2_ros::TransformBroadcaster>(*this);
+
     auto topic_callback =
       [this](geometry_msgs::msg::Twist::UniquePtr msg) -> void {
         //RCLCPP_INFO(this->get_logger(), "I received a command"/*'%s'", msg->data.c_str()*/);
@@ -46,7 +50,7 @@ public:
     subscription_ =
       this->create_subscription<geometry_msgs::msg::Twist>("cmd_vel", 10, topic_callback);
 
-    publisher_ = this->create_publisher<nav_msgs::msg::Odometry>("odom", 10);
+    odomPublisher_ = this->create_publisher<nav_msgs::msg::Odometry>("odom", 10);
 
     auto timer_callback = 
         [this]() -> void {
@@ -61,9 +65,24 @@ public:
             this->theta_val_ += w_meas(this->v_L, this->v_R) * dt;
             //msg.data = "PMSM spd set point: L: " + std::to_string(this->motor_spd_set_L_) + ",R: " + std::to_string(this->motor_spd_set_R_);
             //RCLCPP_INFO(this->get_logger(), "Publishing: '%s'", msg.data.c_str());
-            
+
             tf2::Quaternion q;
             q.setRPY(0.0, 0.0, this->theta_val_);
+
+            // Broadcast TF (odom -> base_link)
+            geometry_msgs::msg::TransformStamped tf_msg;
+            tf_msg.header.stamp = current_time;
+            tf_msg.header.frame_id = "odom";
+            tf_msg.child_frame_id = "base_link";
+            tf_msg.transform.translation.x = this->x_val_;
+            tf_msg.transform.translation.y = this->y_val_;
+            tf_msg.transform.translation.z = 0.0;
+            tf_msg.transform.rotation.x = q.x();
+            tf_msg.transform.rotation.y = q.y();
+            tf_msg.transform.rotation.z = q.z();
+            tf_msg.transform.rotation.w = q.w();
+            tf_broadcaster_->sendTransform(tf_msg);
+            
             odom_msg.pose.pose.position.x = this->x_val_;
             odom_msg.pose.pose.position.y = this->y_val_;
             odom_msg.pose.pose.position.z = 0.0;
@@ -76,7 +95,7 @@ public:
             odom_msg.header.frame_id = "odom";
             odom_msg.child_frame_id = "base_link";
 
-            this->publisher_->publish(odom_msg);
+            this->odomPublisher_->publish(odom_msg);
         };
 
     timer_ = this->create_wall_timer(20ms, timer_callback);
@@ -96,7 +115,8 @@ private:
 
   rclcpp::Subscription<geometry_msgs::msg::Twist>::SharedPtr subscription_;
   rclcpp::TimerBase::SharedPtr timer_;
-  rclcpp::Publisher<nav_msgs::msg::Odometry>::SharedPtr publisher_;
+  rclcpp::Publisher<nav_msgs::msg::Odometry>::SharedPtr odomPublisher_;
+  std::unique_ptr<tf2_ros::TransformBroadcaster> tf_broadcaster_;
   
   double wheel_ang_spd_L_; //rad/s
   double motor_spd_set_L_; //rpm
