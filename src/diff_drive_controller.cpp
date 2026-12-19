@@ -23,6 +23,7 @@
 #include "tf2/LinearMath/Quaternion.h"
 #include "geometry_msgs/msg/transform_stamped.hpp"
 #include "tf2_ros/transform_broadcaster.h"
+#include "std_srvs/srv/trigger.hpp"
 
 using namespace std::chrono_literals;
 
@@ -34,6 +35,21 @@ public:
   {
     last_time_ = this->now();
     tf_broadcaster_ = std::make_unique<tf2_ros::TransformBroadcaster>(*this);
+
+    readParams(this);
+
+    reset_srv_ = this->create_service<std_srvs::srv::Trigger>(
+      "reset_odometry",
+      [this](const std::shared_ptr<std_srvs::srv::Trigger::Request>, 
+      std::shared_ptr<std_srvs::srv::Trigger::Response> response){
+        this->x_val_ = 0;
+        this->y_val_ = 0;
+        this->theta_val_ = 0;
+        response->success = true;
+        response->message = "Odometry reset to origin (0, 0, 0)";
+        RCLCPP_INFO(this->get_logger(), "Odometry reset via service call");
+      }
+    );
 
     auto topic_callback =
       [this](geometry_msgs::msg::Twist::UniquePtr msg) -> void {
@@ -113,10 +129,21 @@ private:
     return (v_R - v_L)/int_wheel_dist_;
   }
 
+  void readParams(SpdSubscriber* spdsub) {
+    spdsub->declare_parameter<double>("wheel_radius", 1.2);
+    spdsub->declare_parameter<double>("track_width", 3.0);
+    spdsub->declare_parameter<double>("gear_ratio", 4.0);
+
+    R = spdsub->get_parameter("wheel_radius").as_double();
+    int_wheel_dist_ = spdsub->get_parameter("track_width").as_double();
+    G = spdsub->get_parameter("gear_ratio").as_double();
+  }
+
   rclcpp::Subscription<geometry_msgs::msg::Twist>::SharedPtr subscription_;
   rclcpp::TimerBase::SharedPtr timer_;
   rclcpp::Publisher<nav_msgs::msg::Odometry>::SharedPtr odomPublisher_;
   std::unique_ptr<tf2_ros::TransformBroadcaster> tf_broadcaster_;
+  rclcpp::Service<std_srvs::srv::Trigger>::SharedPtr reset_srv_;
   
   double wheel_ang_spd_L_; //rad/s
   double motor_spd_set_L_; //rpm
@@ -129,9 +156,9 @@ private:
   double theta_val_;
   
   rclcpp::Time last_time_;
-  const double int_wheel_dist_ = 3.0; // meter
-  const double G = 4.0; //no unit
-  const double R = 1.2; //meter
+  double int_wheel_dist_; // meter
+  double G; //no unit
+  double R; //meter
 };
 
 int main(int argc, char * argv[])

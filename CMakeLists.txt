@@ -19,9 +19,10 @@ find_package(std_msgs REQUIRED)
 find_package(nav_msgs REQUIRED)
 find_package(tf2 REQUIRED)
 find_package(tf2_ros REQUIRED)
+find_package(std_srvs REQUIRED)
 
 add_executable(diff_drive_odometry src/diff_drive_controller.cpp)
-ament_target_dependencies(diff_drive_odometry rclcpp geometry_msgs nav_msgs tf2 tf2_ros)
+ament_target_dependencies(diff_drive_odometry rclcpp geometry_msgs nav_msgs tf2 tf2_ros std_srvs)
 
 if(BUILD_TESTING)
   find_package(ament_lint_auto REQUIRED)
@@ -41,6 +42,7 @@ install(TARGETS
 
 install(DIRECTORY
   launch
+  config
   DESTINATION share/${PROJECT_NAME})
 
 

@@ -1,0 +1,5 @@
+/**:
+  ros__parameters:
+    wheel_radius: 1.2
+    track_width: 3.0
+    gear_ratio: 4.0
